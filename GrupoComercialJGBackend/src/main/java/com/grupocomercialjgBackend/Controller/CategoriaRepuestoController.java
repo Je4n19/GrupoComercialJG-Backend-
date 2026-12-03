@@ -1,45 +1,46 @@
+
 package com.grupocomercialjgBackend.Controller;
-import com.grupocomercialjgBackend.Model.CategoriaRepuesto;
+
+import com.grupocomercialjgBackend.DTO.CategoriaRepuestoDTO;
 import com.grupocomercialjgBackend.Service.CategoriaRepuestoService;
+
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/categorias-repuesto")
-@CrossOrigin(origins = "*")
 public class CategoriaRepuestoController {
+
     private final CategoriaRepuestoService service;
 
-    public CategoriaRepuestoController(
-            CategoriaRepuestoService service) {
-
+    public CategoriaRepuestoController(CategoriaRepuestoService service) {
         this.service = service;
     }
 
     @GetMapping
-    public List<CategoriaRepuesto> listar() {
+    public List<CategoriaRepuestoDTO> listar() {
         return service.listar();
     }
 
     @PostMapping
-    public CategoriaRepuesto guardar(
-            @RequestBody CategoriaRepuesto categoria) {
+    public CategoriaRepuestoDTO guardar(
+            @RequestBody CategoriaRepuestoDTO categoria) {
+
+        categoria.setId(null);
 
         return service.guardar(categoria);
     }
 
     @GetMapping("/{id}")
-    public CategoriaRepuesto obtenerPorId(
-            @PathVariable Long id) {
-
+    public CategoriaRepuestoDTO obtenerPorId(@PathVariable Long id) {
         return service.obtenerPorId(id);
     }
 
     @PutMapping("/{id}")
-    public CategoriaRepuesto actualizar(
+    public CategoriaRepuestoDTO actualizar(
             @PathVariable Long id,
-            @RequestBody CategoriaRepuesto categoria) {
+            @RequestBody CategoriaRepuestoDTO categoria) {
 
         categoria.setId(id);
 

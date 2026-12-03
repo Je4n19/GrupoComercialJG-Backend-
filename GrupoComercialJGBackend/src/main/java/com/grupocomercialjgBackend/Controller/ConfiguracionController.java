@@ -1,25 +1,30 @@
+
 package com.grupocomercialjgBackend.Controller;
-import com.grupocomercialjgBackend.Model.Configuracion;
+
+import com.grupocomercialjgBackend.DTO.ConfiguracionDTO;
 import com.grupocomercialjgBackend.Service.ConfiguracionService;
+
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/configuracion")
-@CrossOrigin(origins = "*")
 public class ConfiguracionController {
-     private final ConfiguracionService service;
+
+    private final ConfiguracionService service;
 
     public ConfiguracionController(ConfiguracionService service) {
         this.service = service;
     }
 
     @GetMapping
-    public Configuracion obtener() {
+    public ConfiguracionDTO obtener() {
         return service.obtener();
     }
 
     @PostMapping
-    public Configuracion guardar(@RequestBody Configuracion configuracion) {
+    public ConfiguracionDTO guardar(
+            @RequestBody ConfiguracionDTO configuracion) {
+
         return service.guardar(configuracion);
     }
 }

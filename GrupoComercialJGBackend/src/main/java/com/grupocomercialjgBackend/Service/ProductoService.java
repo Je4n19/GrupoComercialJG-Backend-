@@ -1,6 +1,7 @@
 
 package com.grupocomercialjgBackend.Service;
 
+import com.grupocomercialjgBackend.DTO.ProductoDTO;
 import com.grupocomercialjgBackend.Model.Producto;
 import com.grupocomercialjgBackend.Repository.ProductoRepository;
 
@@ -19,59 +20,99 @@ public class ProductoService {
         this.productoRepository = productoRepository;
     }
 
-    // LISTAR PRODUCTOS
-    public List<Producto> listar() {
-        return productoRepository.findAll();
+    public List<ProductoDTO> listar() {
+        return productoRepository.findAll()
+                .stream()
+                .map(this::convertirADTO)
+                .toList();
     }
 
-    // OBTENER PRODUCTO POR ID
-    public Producto obtenerPorId(Long id) {
-        return productoRepository.findById(id)
+    public ProductoDTO obtenerPorId(Long id) {
+        Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Producto no encontrado con ID: " + id
                 ));
+
+        return convertirADTO(producto);
     }
 
-    // GUARDAR PRODUCTO
-    // Guarda también imagen2 y datosTecnicos
-    public Producto guardar(Producto producto) {
+    public ProductoDTO guardar(ProductoDTO dto) {
+        Producto producto = convertirAEntidad(dto);
+
         producto.setId(null);
-        return productoRepository.save(producto);
+
+        Producto guardado = productoRepository.save(producto);
+
+        return convertirADTO(guardado);
     }
 
-    // ACTUALIZAR PRODUCTO EXISTENTE
-    public Producto actualizar(Long id, Producto datos) {
-
-        Producto producto = obtenerPorId(id);
+    public ProductoDTO actualizar(Long id, ProductoDTO datos) {
+        Producto producto = productoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Producto no encontrado con ID: " + id
+                ));
 
         producto.setNombre(datos.getNombre());
         producto.setMarca(datos.getMarca());
         producto.setCategoria(datos.getCategoria());
         producto.setPrecio(datos.getPrecio());
         producto.setStock(datos.getStock());
-
-        // DESCRIPCIÓN LARGA
         producto.setDescripcion(datos.getDescripcion());
-
-        // IMÁGENES
         producto.setImagen(datos.getImagen());
         producto.setImagen2(datos.getImagen2());
-
-        // MODELO
         producto.setModelo(datos.getModelo());
-
-        // DATOS TÉCNICOS
         producto.setDatosTecnicos(datos.getDatosTecnicos());
 
-        return productoRepository.save(producto);
+        Producto actualizado = productoRepository.save(producto);
+
+        return convertirADTO(actualizado);
     }
 
-    // ELIMINAR PRODUCTO
     public void eliminar(Long id) {
-
-        Producto producto = obtenerPorId(id);
+        Producto producto = productoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Producto no encontrado con ID: " + id
+                ));
 
         productoRepository.delete(producto);
+    }
+
+    private ProductoDTO convertirADTO(Producto producto) {
+        ProductoDTO dto = new ProductoDTO();
+
+        dto.setId(producto.getId());
+        dto.setNombre(producto.getNombre());
+        dto.setMarca(producto.getMarca());
+        dto.setCategoria(producto.getCategoria());
+        dto.setPrecio(producto.getPrecio());
+        dto.setStock(producto.getStock());
+        dto.setDescripcion(producto.getDescripcion());
+        dto.setImagen(producto.getImagen());
+        dto.setImagen2(producto.getImagen2());
+        dto.setModelo(producto.getModelo());
+        dto.setDatosTecnicos(producto.getDatosTecnicos());
+
+        return dto;
+    }
+
+    private Producto convertirAEntidad(ProductoDTO dto) {
+        Producto producto = new Producto();
+
+        producto.setId(dto.getId());
+        producto.setNombre(dto.getNombre());
+        producto.setMarca(dto.getMarca());
+        producto.setCategoria(dto.getCategoria());
+        producto.setPrecio(dto.getPrecio());
+        producto.setStock(dto.getStock());
+        producto.setDescripcion(dto.getDescripcion());
+        producto.setImagen(dto.getImagen());
+        producto.setImagen2(dto.getImagen2());
+        producto.setModelo(dto.getModelo());
+        producto.setDatosTecnicos(dto.getDatosTecnicos());
+
+        return producto;
     }
 }
