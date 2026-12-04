@@ -26,8 +26,7 @@ import java.util.Set;
 @Service
 public class ReclamacionService {
 
-    private static final SecureRandom RANDOM =
-            new SecureRandom();
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final Set<String> DOCUMENTOS =
             Set.of("DNI", "CE", "PASAPORTE", "OTRO");
@@ -39,53 +38,30 @@ public class ReclamacionService {
             Set.of("RECLAMO", "QUEJA");
 
     private static final Set<String> ESTADOS =
-            Set.of(
-                    "PENDIENTE",
-                    "EN_REVISION",
-                    "RESPONDIDO"
-            );
+            Set.of("PENDIENTE", "EN_REVISION", "RESPONDIDO");
 
     private final ReclamacionRepository repository;
 
-    public ReclamacionService(
-            ReclamacionRepository repository
-    ) {
+    public ReclamacionService(ReclamacionRepository repository) {
         this.repository = repository;
     }
 
-    // ========================================
-    // REGISTRAR RECLAMACION
-    // ========================================
-
     @Transactional
-    public ReclamacionResponseDTO registrar(
-            ReclamacionRequestDTO request
-    ) {
+    public ReclamacionResponseDTO registrar(ReclamacionRequestDTO request) {
 
         if (request == null) {
             throw error("Los datos son obligatorios");
         }
 
-        // VALIDAR DATOS DEL CONSUMIDOR
-
-        String nombres = obligatorio(
-                request.nombres(), "Nombres", 100
-        );
-
-        String apellidos = obligatorio(
-                request.apellidos(), "Apellidos", 100
-        );
+        String nombres = obligatorio(request.nombres(), "Nombres", 100);
+        String apellidos = obligatorio(request.apellidos(), "Apellidos", 100);
 
         String tipoDocumento = opcion(
-                request.tipoDocumento(),
-                DOCUMENTOS,
-                "Tipo de documento"
+                request.tipoDocumento(), DOCUMENTOS, "Tipo de documento"
         );
 
         String numeroDocumento = obligatorio(
-                request.numeroDocumento(),
-                "Numero de documento",
-                20
+                request.numeroDocumento(), "Numero de documento", 20
         );
 
         if ("DNI".equals(tipoDocumento)
@@ -93,35 +69,17 @@ public class ReclamacionService {
             throw error("El DNI debe tener 8 digitos");
         }
 
-        String domicilio = obligatorio(
-                request.domicilio(), "Domicilio", 250
-        );
+        String domicilio = obligatorio(request.domicilio(), "Domicilio", 250);
+        String telefono = obligatorio(request.telefono(), "Telefono", 20);
+        String correo = correoObligatorio(request.correo());
 
-        String telefono = obligatorio(
-                request.telefono(), "Telefono", 20
-        );
-
-        String correo = correoObligatorio(
-                request.correo()
-        );
-
-        // VALIDAR REPRESENTANTE SI ES MENOR
-
-        String representante = opcional(
-                request.representante(), 200
-        );
-
-        String domicilioRepresentante = opcional(
-                request.domicilioRepresentante(), 250
-        );
-
-        String telefonoRepresentante = opcional(
-                request.telefonoRepresentante(), 20
-        );
-
-        String correoRepresentante = opcional(
-                request.correoRepresentante(), 150
-        );
+        String representante = opcional(request.representante(), 200);
+        String domicilioRepresentante =
+                opcional(request.domicilioRepresentante(), 250);
+        String telefonoRepresentante =
+                opcional(request.telefonoRepresentante(), 20);
+        String correoRepresentante =
+                opcional(request.correoRepresentante(), 150);
 
         if (request.menorEdad()) {
 
@@ -129,13 +87,11 @@ public class ReclamacionService {
                     || domicilioRepresentante == null
                     || telefonoRepresentante == null
                     || correoRepresentante == null) {
-
-                throw error(
-                        "Completa los datos del representante"
-                );
+                throw error("Completa los datos del representante");
             }
 
             validarCorreo(correoRepresentante);
+
         } else {
             representante = null;
             domicilioRepresentante = null;
@@ -143,71 +99,44 @@ public class ReclamacionService {
             correoRepresentante = null;
         }
 
-        // VALIDAR PRODUCTO O SERVICIO
-
         String tipoBien = opcion(
-                request.tipoBien(),
-                TIPOS_BIEN,
-                "Tipo de bien"
+                request.tipoBien(), TIPOS_BIEN, "Tipo de bien"
         );
 
         String descripcionBien = obligatorio(
-                request.descripcionBien(),
-                "Descripcion del bien",
-                500
+                request.descripcionBien(), "Descripcion del bien", 500
         );
 
         BigDecimal monto = request.monto();
 
-        if (monto != null) {
-
-            if (monto.signum() < 0
-                    || monto.scale() > 2
-                    || monto.precision() > 12) {
-
-                throw error("El monto no es valido");
-            }
+        if (monto != null
+                && (monto.signum() < 0
+                || monto.scale() > 2
+                || monto.precision() > 12)) {
+            throw error("El monto no es valido");
         }
 
-        String numeroPedido = opcional(
-                request.numeroPedido(), 60
-        );
-
-        // VALIDAR RECLAMO O QUEJA
+        String numeroPedido = opcional(request.numeroPedido(), 60);
 
         String tipo = opcion(
-                request.tipo(),
-                TIPOS_RECLAMACION,
-                "Tipo de reclamacion"
+                request.tipo(), TIPOS_RECLAMACION, "Tipo de reclamacion"
         );
 
         String detalle = obligatorio(
-                request.detalle(),
-                "Detalle de la reclamacion",
-                4000
+                request.detalle(), "Detalle de la reclamacion", 4000
         );
 
         if (detalle.length() < 10) {
-            throw error(
-                    "El detalle debe tener al menos 10 caracteres"
-            );
+            throw error("El detalle debe tener al menos 10 caracteres");
         }
 
         String pedidoConsumidor = obligatorio(
-                request.pedido(),
-                "Pedido del consumidor",
-                2000
+                request.pedido(), "Pedido del consumidor", 2000
         );
 
         if (pedidoConsumidor.length() < 5) {
-            throw error(
-                    "El pedido debe tener al menos 5 caracteres"
-            );
+            throw error("El pedido debe tener al menos 5 caracteres");
         }
-
-        // ========================================
-        // CREAR ENTIDAD
-        // ========================================
 
         Reclamacion reclamacion = new Reclamacion();
 
@@ -221,15 +150,9 @@ public class ReclamacionService {
 
         reclamacion.setMenorEdad(request.menorEdad());
         reclamacion.setRepresentante(representante);
-        reclamacion.setDomicilioRepresentante(
-                domicilioRepresentante
-        );
-        reclamacion.setTelefonoRepresentante(
-                telefonoRepresentante
-        );
-        reclamacion.setCorreoRepresentante(
-                correoRepresentante
-        );
+        reclamacion.setDomicilioRepresentante(domicilioRepresentante);
+        reclamacion.setTelefonoRepresentante(telefonoRepresentante);
+        reclamacion.setCorreoRepresentante(correoRepresentante);
 
         reclamacion.setTipoBien(tipoBien);
         reclamacion.setDescripcionBien(descripcionBien);
@@ -238,51 +161,28 @@ public class ReclamacionService {
 
         reclamacion.setTipo(tipo);
         reclamacion.setDetalle(detalle);
-        reclamacion.setPedidoConsumidor(
-                pedidoConsumidor
-        );
-
+        reclamacion.setPedidoConsumidor(pedidoConsumidor);
         reclamacion.setEstado("PENDIENTE");
-
-        // ========================================
-        // GENERAR CODIGO PRIVADO
-        // ========================================
 
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
 
-        String codigoSeguimiento =
-                Base64.getUrlEncoder()
-                        .withoutPadding()
-                        .encodeToString(bytes);
+        String codigoSeguimiento = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(bytes);
 
         reclamacion.setCodigoSeguimientoHash(
                 generarHash(codigoSeguimiento)
         );
 
-        // ========================================
-        // GUARDAR EN MYSQL
-        // ========================================
-
-        Reclamacion guardada =
-                repository.saveAndFlush(reclamacion);
-
-        // El ID de MySQL es unico incluso
-        // cuando existen registros simultaneos.
+        Reclamacion guardada = repository.saveAndFlush(reclamacion);
 
         String numeroHoja = String.format(
-                Locale.ROOT,
-                "LR-%010d",
-                guardada.getId()
+                Locale.ROOT, "LR-%010d", guardada.getId()
         );
 
         guardada.setNumeroHoja(numeroHoja);
-
         repository.saveAndFlush(guardada);
-
-        // ========================================
-        // RESPUESTA AL CONSUMIDOR
-        // ========================================
 
         return new ReclamacionResponseDTO(
                 guardada.getNumeroHoja(),
@@ -294,115 +194,63 @@ public class ReclamacionService {
         );
     }
 
-    // ========================================
-    // LISTAR RECLAMACIONES - ADMIN
-    // ========================================
-
     @Transactional(readOnly = true)
     public List<Reclamacion> listar() {
-        return repository
-                .findAllByOrderByFechaRegistroDesc();
+        return repository.findAllByOrderByFechaRegistroDesc();
     }
-
-    // ========================================
-    // FILTRAR POR ESTADO - ADMIN
-    // ========================================
 
     @Transactional(readOnly = true)
-    public List<Reclamacion> listarPorEstado(
-            String estado
-    ) {
+    public List<Reclamacion> listarPorEstado(String estado) {
 
-        String estadoValidado = opcion(
-                estado,
-                ESTADOS,
-                "Estado"
+        String estadoValidado = opcion(estado, ESTADOS, "Estado");
+
+        return repository.findByEstadoOrderByFechaRegistroDesc(
+                estadoValidado
         );
-
-        return repository
-                .findByEstadoOrderByFechaRegistroDesc(
-                        estadoValidado
-                );
     }
-
-    // ========================================
-    // BUSCAR POR ID - ADMIN
-    // ========================================
 
     @Transactional(readOnly = true)
     public Reclamacion obtenerPorId(Long id) {
 
         return repository.findById(id)
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Reclamacion no encontrada"
-                        )
-                );
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Reclamacion no encontrada"
+                ));
     }
 
-    // ========================================
-    // REGISTRAR RESPUESTA - ADMIN
-    // ========================================
-
     @Transactional
-    public Reclamacion responder(
-            Long id,
-            String respuesta
-    ) {
+    public Reclamacion responder(Long id, String respuesta) {
 
         Reclamacion reclamacion = obtenerPorId(id);
 
         String respuestaValidada = obligatorio(
-                respuesta,
-                "Respuesta del proveedor",
-                4000
+                respuesta, "Respuesta del proveedor", 4000
         );
 
-        reclamacion.setRespuestaProveedor(
-                respuestaValidada
-        );
-
+        reclamacion.setRespuestaProveedor(respuestaValidada);
         reclamacion.setEstado("RESPONDIDO");
-
-        reclamacion.setFechaRespuesta(
-                LocalDateTime.now()
-        );
+        reclamacion.setFechaRespuesta(LocalDateTime.now());
 
         return repository.save(reclamacion);
     }
 
-    // ========================================
-    // VALIDACIONES
-    // ========================================
-
-    private String obligatorio(
-            String valor,
-            String campo,
-            int maximo
-    ) {
+    private String obligatorio(String valor, String campo, int maximo) {
 
         if (valor == null || valor.isBlank()) {
-            throw error(
-                    "El campo " + campo + " es obligatorio"
-            );
+            throw error("El campo " + campo + " es obligatorio");
         }
 
         String limpio = valor.trim();
 
         if (limpio.length() > maximo) {
-            throw error(
-                    "El campo " + campo + " es demasiado largo"
-            );
+            throw error("El campo " + campo + " es demasiado largo");
         }
 
         return limpio;
     }
 
-    private String opcional(
-            String valor,
-            int maximo
-    ) {
+    private String opcional(String valor, int maximo) {
 
         if (valor == null || valor.isBlank()) {
             return null;
@@ -411,9 +259,7 @@ public class ReclamacionService {
         String limpio = valor.trim();
 
         if (limpio.length() > maximo) {
-            throw error(
-                    "Uno de los campos supera la longitud permitida"
-            );
+            throw error("Uno de los campos supera la longitud permitida");
         }
 
         return limpio;
@@ -429,49 +275,53 @@ public class ReclamacionService {
             throw error("El campo " + campo + " es obligatorio");
         }
 
-        String normalizado =
-                valor.trim().toUpperCase(Locale.ROOT);
+        String normalizado = valor.trim().toUpperCase(Locale.ROOT);
 
         if (!permitidos.contains(normalizado)) {
-            throw error(
-                    "El valor de " + campo + " no es valido"
-            );
+            throw error("El valor de " + campo + " no es valido");
         }
 
         return normalizado;
     }
 
-    private String correoObligatorio(
-            String valor
-    ) {
+    private String correoObligatorio(String valor) {
 
-        String correo = obligatorio(
-                valor,
-                "Correo electronico",
-                150
-        );
-
+        String correo = obligatorio(valor, "Correo electronico", 150);
         validarCorreo(correo);
 
         return correo;
     }
 
+    // Validacion sencilla: evita expresiones regulares con backtracking.
     private void validarCorreo(String correo) {
 
-        if (!correo.matches(
-                "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
-        )) {
-            throw error(
-                    "El correo electronico no es valido"
-            );
+        int arroba = correo.indexOf('@');
+
+        if (arroba <= 0
+                || arroba != correo.lastIndexOf('@')
+                || arroba == correo.length() - 1) {
+            throw error("El correo electronico no es valido");
+        }
+
+        String usuario = correo.substring(0, arroba);
+        String dominio = correo.substring(arroba + 1);
+
+        int punto = dominio.lastIndexOf('.');
+
+        if (usuario.isBlank()
+                || dominio.isBlank()
+                || punto <= 0
+                || punto == dominio.length() - 1
+                || correo.length() > 150
+                || correo.chars().anyMatch(Character::isWhitespace)) {
+            throw error("El correo electronico no es valido");
         }
     }
 
     private String generarHash(String valor) {
 
         try {
-            MessageDigest digest =
-                    MessageDigest.getInstance("SHA-256");
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
             byte[] hash = digest.digest(
                     valor.getBytes(StandardCharsets.UTF_8)
@@ -481,19 +331,15 @@ public class ReclamacionService {
 
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(
-                    "No se pudo generar el hash",
-                    e
+                    "No se pudo generar el hash", e
             );
         }
     }
 
-    private ResponseStatusException error(
-            String mensaje
-    ) {
+    private ResponseStatusException error(String mensaje) {
 
         return new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                mensaje
+                HttpStatus.BAD_REQUEST, mensaje
         );
     }
 }

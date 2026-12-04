@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -65,29 +66,29 @@ public class ComprobantePagoService {
 
         if (pedidoId == null || pedidoId <= 0) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Pedido invalido"
+                    HttpStatus.BAD_REQUEST,
+                    "Pedido invalido"
             );
         }
 
         if (repository.existsById(pedidoId)) {
             throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "El pedido ya tiene un comprobante"
+                    HttpStatus.CONFLICT,
+                    "El pedido ya tiene un comprobante"
             );
         }
 
         if (archivo == null || archivo.isEmpty()) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Adjunta una imagen del comprobante"
+                    HttpStatus.BAD_REQUEST,
+                    "Adjunta una imagen del comprobante"
             );
         }
 
         if (archivo.getSize() > MAX_BYTES) {
             throw new ResponseStatusException(
-                HttpStatus.PAYLOAD_TOO_LARGE,
-                "El comprobante no puede superar 5 MB"
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    "El comprobante no puede superar 5 MB"
             );
         }
 
@@ -99,13 +100,14 @@ public class ComprobantePagoService {
         } catch (IOException ex) {
 
             log.error(
-                "Error leyendo comprobante del pedido {}",
-                pedidoId
+                    "Error leyendo comprobante del pedido {}",
+                    pedidoId,
+                    ex
             );
 
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "No se pudo leer el comprobante"
+                    HttpStatus.BAD_REQUEST,
+                    "No se pudo leer el comprobante"
             );
         }
 
@@ -113,8 +115,8 @@ public class ComprobantePagoService {
 
         if (formato == null) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Solo se permiten imagenes JPG, PNG o WebP validas"
+                    HttpStatus.BAD_REQUEST,
+                    "Solo se permiten imagenes JPG, PNG o WebP validas"
             );
         }
 
@@ -125,25 +127,21 @@ public class ComprobantePagoService {
 
         try {
 
-            // ========================================
-            // SUBIR IMAGEN PRIVADA A CLOUDINARY
-            // ========================================
-
             log.info(
-                "Iniciando subida de comprobante. Pedido: {}, formato: {}, bytes: {}",
-                pedidoId,
-                formato,
-                contenido.length
+                    "Iniciando subida de comprobante. Pedido: {}, formato: {}, bytes: {}",
+                    pedidoId,
+                    formato,
+                    contenido.length
             );
 
             Map<?, ?> resultado = cloudinary.uploader().upload(
-                contenido,
-                ObjectUtils.asMap(
-                    "public_id", publicId,
-                    "resource_type", "image",
-                    "type", "authenticated",
-                    "overwrite", false
-                )
+                    contenido,
+                    ObjectUtils.asMap(
+                            "public_id", publicId,
+                            "resource_type", "image",
+                            "type", "authenticated",
+                            "overwrite", false
+                    )
             );
 
             Object idRespuesta = resultado.get("public_id");
@@ -159,18 +157,14 @@ public class ComprobantePagoService {
                     || formatoRespuesta == null) {
 
                 throw new IllegalStateException(
-                    "Cloudinary no devolvio los metadatos esperados"
+                        "Cloudinary no devolvio los metadatos esperados"
                 );
             }
 
             log.info(
-                "Cloudinary confirmo la subida del comprobante. Pedido: {}",
-                pedidoId
+                    "Cloudinary confirmo la subida del comprobante. Pedido: {}",
+                    pedidoId
             );
-
-            // ========================================
-            // GUARDAR METADATOS EN MYSQL
-            // ========================================
 
             ComprobantePago comprobante = new ComprobantePago();
 
@@ -178,7 +172,7 @@ public class ComprobantePagoService {
             comprobante.setPublicId(publicIdSubido);
             comprobante.setFormato(formatoRespuesta.toString());
             comprobante.setNombreArchivo(
-                limpiarNombre(archivo.getOriginalFilename())
+                    limpiarNombre(archivo.getOriginalFilename())
             );
             comprobante.setFechaSubida(LocalDateTime.now());
 
@@ -186,17 +180,13 @@ public class ComprobantePagoService {
                     repository.saveAndFlush(comprobante);
 
             log.info(
-                "Comprobante registrado en MySQL. Pedido: {}",
-                pedidoId
+                    "Comprobante registrado en MySQL. Pedido: {}",
+                    pedidoId
             );
 
             return guardado;
 
         } catch (Exception ex) {
-
-            // ========================================
-            // DIAGNOSTICAR ERROR SIN MOSTRAR SECRETOS
-            // ========================================
 
             Throwable causaRaiz = ex;
 
@@ -211,14 +201,12 @@ public class ComprobantePagoService {
             }
 
             log.error(
-                "Error Cloudinary/BD. Pedido: {}, excepcion: {}, causaRaiz: {}",
-                pedidoId,
-                ex.getClass().getName(),
-                causaRaiz.getClass().getName()
+                    "Error Cloudinary/BD. Pedido: {}, excepcion: {}, causaRaiz: {}",
+                    pedidoId,
+                    ex.getClass().getName(),
+                    causaRaiz.getClass().getName()
             );
 
-            // Si Cloudinary confirmo la subida,
-            // intentar eliminar la imagen si fallo MySQL.
             if (publicIdSubido != null) {
                 eliminarDeCloudinary(publicIdSubido);
             }
@@ -228,9 +216,9 @@ public class ComprobantePagoService {
             }
 
             throw new ResponseStatusException(
-                HttpStatus.BAD_GATEWAY,
-                "No se pudo almacenar el comprobante",
-                ex
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudo almacenar el comprobante",
+                    ex
             );
         }
     }
@@ -242,7 +230,56 @@ public class ComprobantePagoService {
     public record ImagenComprobante(
             byte[] contenido,
             String tipoContenido
-    ) {}
+    ) {
+
+        public ImagenComprobante {
+            contenido = contenido == null
+                    ? null
+                    : contenido.clone();
+        }
+
+        @Override
+        public byte[] contenido() {
+            return contenido == null
+                    ? null
+                    : contenido.clone();
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+
+            if (this == obj) {
+                return true;
+            }
+
+            if (!(obj instanceof ImagenComprobante otro)) {
+                return false;
+            }
+
+            return Arrays.equals(contenido, otro.contenido)
+                    && Objects.equals(
+                            tipoContenido,
+                            otro.tipoContenido
+                    );
+        }
+
+        @Override
+        public int hashCode() {
+
+            return 31 * Arrays.hashCode(contenido)
+                    + Objects.hashCode(tipoContenido);
+        }
+
+        @Override
+        public String toString() {
+
+            return "ImagenComprobante[contenido="
+                    + (contenido == null
+                    ? "null"
+                    : contenido.length + " bytes")
+                    + ", tipoContenido=" + tipoContenido + "]";
+        }
+    }
 
     // ========================================
     // OBTENER COMPROBANTE PRIVADO
@@ -251,10 +288,10 @@ public class ComprobantePagoService {
     public ImagenComprobante obtenerImagen(Long pedidoId) {
 
         ComprobantePago comprobante = repository.findById(pedidoId)
-            .orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "El pedido no tiene comprobante"
-            ));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "El pedido no tiene comprobante"
+                ));
 
         try {
 
@@ -263,42 +300,42 @@ public class ComprobantePagoService {
                     .getEpochSecond();
 
             String url = cloudinary.privateDownload(
-                comprobante.getPublicId(),
-                comprobante.getFormato(),
-                ObjectUtils.asMap(
-                    "type", "authenticated",
-                    "expires_at", vencimiento,
-                    "attachment", false
-                )
+                    comprobante.getPublicId(),
+                    comprobante.getFormato(),
+                    ObjectUtils.asMap(
+                            "type", "authenticated",
+                            "expires_at", vencimiento,
+                            "attachment", false
+                    )
             );
 
             HttpClient cliente = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build();
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build();
 
             HttpRequest solicitud = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
-                .GET()
-                .build();
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(20))
+                    .GET()
+                    .build();
 
             HttpResponse<byte[]> respuesta = cliente.send(
-                solicitud,
-                HttpResponse.BodyHandlers.ofByteArray()
+                    solicitud,
+                    HttpResponse.BodyHandlers.ofByteArray()
             );
 
             if (respuesta.statusCode() != 200) {
 
                 log.error(
-                    "Cloudinary devolvio HTTP {} al recuperar comprobante del pedido {}",
-                    respuesta.statusCode(),
-                    pedidoId
+                        "Cloudinary devolvio HTTP {} al recuperar comprobante del pedido {}",
+                        respuesta.statusCode(),
+                        pedidoId
                 );
 
                 throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Cloudinary no permitio recuperar la imagen"
+                        HttpStatus.BAD_GATEWAY,
+                        "Cloudinary no permitio recuperar la imagen"
                 );
             }
 
@@ -309,8 +346,8 @@ public class ComprobantePagoService {
                     || contenido.length > MAX_BYTES) {
 
                 throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "El comprobante recibido no es valido"
+                        HttpStatus.BAD_GATEWAY,
+                        "El comprobante recibido no es valido"
                 );
             }
 
@@ -318,8 +355,8 @@ public class ComprobantePagoService {
 
             if (formato == null) {
                 throw new ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Cloudinary no devolvio una imagen valida"
+                        HttpStatus.BAD_GATEWAY,
+                        "Cloudinary no devolvio una imagen valida"
                 );
             }
 
@@ -336,18 +373,35 @@ public class ComprobantePagoService {
 
             throw ex;
 
-        } catch (Exception ex) {
+        } catch (InterruptedException ex) {
 
-            log.error(
-                "Error al recuperar comprobante. Pedido: {}, excepcion: {}",
-                pedidoId,
-                ex.getClass().getName()
+            // Restaurar el estado de interrupcion del hilo.
+            Thread.currentThread().interrupt();
+
+            log.warn(
+                    "Se interrumpio la recuperacion del comprobante del pedido {}",
+                    pedidoId
             );
 
             throw new ResponseStatusException(
-                HttpStatus.BAD_GATEWAY,
-                "No se pudo recuperar el comprobante",
-                ex
+                    HttpStatus.BAD_GATEWAY,
+                    "Se interrumpio la recuperacion del comprobante",
+                    ex
+            );
+
+        } catch (Exception ex) {
+
+            log.error(
+                    "Error al recuperar comprobante. Pedido: {}, excepcion: {}",
+                    pedidoId,
+                    ex.getClass().getName(),
+                    ex
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "No se pudo recuperar el comprobante",
+                    ex
             );
         }
     }
@@ -361,23 +415,24 @@ public class ComprobantePagoService {
         try {
 
             cloudinary.uploader().destroy(
-                publicId,
-                ObjectUtils.asMap(
-                    "resource_type", "image",
-                    "type", "authenticated",
-                    "invalidate", true
-                )
+                    publicId,
+                    ObjectUtils.asMap(
+                            "resource_type", "image",
+                            "type", "authenticated",
+                            "invalidate", true
+                    )
             );
 
             log.info(
-                "Limpieza de comprobante solicitada a Cloudinary"
+                    "Limpieza de comprobante solicitada a Cloudinary"
             );
 
         } catch (Exception ex) {
 
             log.error(
-                "No se pudo limpiar el comprobante en Cloudinary. Excepcion: {}",
-                ex.getClass().getName()
+                    "No se pudo limpiar el comprobante en Cloudinary. Excepcion: {}",
+                    ex.getClass().getName(),
+                    ex
             );
         }
     }
@@ -402,14 +457,14 @@ public class ComprobantePagoService {
         }
 
         // PNG
-        byte[] firmaPng = new byte[] {
-            (byte) 137, 80, 78, 71, 13, 10, 26, 10
+        byte[] firmaPng = new byte[]{
+                (byte) 137, 80, 78, 71, 13, 10, 26, 10
         };
 
         if (datos.length >= 8
                 && Arrays.equals(
-                    Arrays.copyOf(datos, 8),
-                    firmaPng
+                        Arrays.copyOf(datos, 8),
+                        firmaPng
                 )) {
 
             return "png";
@@ -445,12 +500,12 @@ public class ComprobantePagoService {
         String limpio = nombre.replace("\\", "/");
 
         limpio = limpio.substring(
-            limpio.lastIndexOf('/') + 1
+                limpio.lastIndexOf('/') + 1
         );
 
         limpio = limpio.replaceAll(
-            "[^A-Za-z0-9._-]",
-            "_"
+                "[^A-Za-z0-9._-]",
+                "_"
         );
 
         if (limpio.length() > 200) {
